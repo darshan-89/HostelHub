@@ -1,5 +1,6 @@
 import { AddEventForm } from "@/components/dashboard/AddEventForm";
 import { EventList } from "@/components/dashboard/EventList"
+import { SendReminderForm } from "@/components/dashboard/SendReminderForm";
 
 export default function DashboardPage() {
   const userName = "Darsh" // In a real app, you'd get this from user data
@@ -15,8 +16,9 @@ export default function DashboardPage() {
         </div>
         <EventList />
       </div>
-      <div className="order-first lg:order-last">
+      <div className="order-first lg:order-last flex flex-col gap-8">
         <AddEventForm />
+        <SendReminderForm />
       </div>
     </div>
   )
