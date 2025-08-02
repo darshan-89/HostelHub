@@ -9,6 +9,7 @@ import {
   MessageSquareWarning,
   CalendarDays,
   Bell,
+  Annoyed,
 } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import * as React from "react"
@@ -114,6 +115,7 @@ export default function DashboardLayout({
   const navItems = [
     { href: "/dashboard/events", icon: CalendarDays, label: "Events" },
     { href: "/dashboard/reminders", icon: Bell, label: "Reminders" },
+    { href: "/dashboard/silent-zones", icon: Annoyed, label: "Silent Zones" },
   ]
 
   return (
