@@ -1,6 +1,5 @@
 import { AddEventForm } from "@/components/dashboard/AddEventForm";
 import { EventList } from "@/components/dashboard/EventList"
-import { SilentZoneAlert } from "@/components/dashboard/SilentZoneAlert";
 
 export default function EventsPage() {
   const userName = "Darsh" // In a real app, you'd get this from user data
@@ -17,7 +16,6 @@ export default function EventsPage() {
         <EventList />
       </div>
       <div className="order-first lg:order-last flex flex-col gap-8">
-        <SilentZoneAlert />
         <AddEventForm />
       </div>
     </div>
