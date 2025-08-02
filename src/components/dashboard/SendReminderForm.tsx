@@ -127,8 +127,8 @@ export function SendReminderForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full">
-              Send Reminder
+            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? "Sending..." : "Send Reminder"}
             </Button>
           </form>
         </Form>

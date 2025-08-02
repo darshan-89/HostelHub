@@ -17,15 +17,14 @@ export function ReminderList() {
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const fetchedReminders: Reminder[] = [];
       querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        // Ensure createdAt field exists before processing
-        if (data.createdAt) {
-          fetchedReminders.push({
+        const data = doc.data({ serverTimestamps: "estimate" });
+        // Firestore's serverTimestamps: "estimate" gives an estimated date before server confirmation.
+        // We'll always have a date object, so the previous check is no longer needed.
+        fetchedReminders.push({
             id: doc.id,
             ...data,
             createdAt: (data.createdAt as Timestamp).toDate(),
-          } as Reminder);
-        }
+        } as Reminder);
       });
       
       setReminders(fetchedReminders);
