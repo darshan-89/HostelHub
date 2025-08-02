@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { collection, onSnapshot, query, Timestamp } from "firebase/firestore"
+import { collection, onSnapshot, query, Timestamp, where } from "firebase/firestore"
 import { db } from "@/lib/firebase"
-import { addHours, isSameDay, isWithinInterval, startOfDay } from "date-fns"
+import { isFuture, isToday, startOfDay, formatDistanceToNowStrict } from "date-fns"
 import { AlertCircle, Annoyed, Building, Smile, PartyPopper } from "lucide-react"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -22,26 +22,26 @@ type FloorEventInfo = {
 const statusConfig: Record<AlertStatus, { icon: React.ElementType; title: string; baseDescription: string; colorClasses: string; }> = {
     red: {
         icon: Annoyed,
-        title: "Critical: Exam Period",
-        baseDescription: "An exam is scheduled on this floor within 24 hours.",
+        title: "Exam Scheduled",
+        baseDescription: "An exam is scheduled on this floor.",
         colorClasses: "bg-red-100 border-red-200 text-red-900 dark:bg-red-900/30 dark:border-red-800 dark:text-red-200"
     },
     yellow: {
         icon: AlertCircle,
-        title: "Warning: Interview",
-        baseDescription: "An interview is scheduled for today on this floor.",
+        title: "Interview Scheduled",
+        baseDescription: "An interview is scheduled for this floor.",
         colorClasses: "bg-yellow-100 border-yellow-200 text-yellow-900 dark:bg-yellow-900/30 dark:border-yellow-800 dark:text-yellow-200"
     },
     blue: {
         icon: PartyPopper,
-        title: "Notice: Internal Event",
-        baseDescription: "An internal event is happening today.",
+        title: "Internal Event Scheduled",
+        baseDescription: "An internal event is scheduled for this floor.",
         colorClasses: "bg-blue-100 border-blue-200 text-blue-900 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-200"
     },
     green: {
         icon: Smile,
         title: "All Clear",
-        baseDescription: "No major events scheduled for this floor today.",
+        baseDescription: "No critical upcoming events scheduled for this floor.",
         colorClasses: "bg-green-100 border-green-200 text-green-900 dark:bg-green-900/30 dark:border-green-800 dark:text-green-200"
     }
 };
@@ -49,30 +49,28 @@ const statusConfig: Record<AlertStatus, { icon: React.ElementType; title: string
 const ALL_FLOORS = ["1st Floor", "2nd Floor", "3rd Floor", "4th Floor", "5th Floor", "6th Floor"];
 
 function getFloorStatus(floorEvents: any[]): FloorEventInfo {
-    const now = new Date();
-    const today = startOfDay(now);
-    const next24Hours = addHours(now, 24);
-
-    let highestPriorityEvent: { type: AlertStatus, title: string } | null = null;
-
+    let highestPriorityEvent: { type: AlertStatus, title: string, date: Date } | null = null;
+    const priorityOrder: Record<AlertStatus, number> = { red: 3, yellow: 2, blue: 1, green: 0 };
+    
+    // Find the soonest, highest-priority event
     for (const event of floorEvents) {
         const eventDate = (event.dateTime as Timestamp).toDate();
         let currentEventType: AlertStatus | null = null;
 
-        if (event.type === 'exam' && isWithinInterval(eventDate, { start: now, end: next24Hours })) {
+        if (event.type === 'exam') {
             currentEventType = "red";
-        } else if (isSameDay(eventDate, today)) {
-             if (event.type === 'interview') {
-                currentEventType = 'yellow';
-            } else if (event.type === 'internal') {
-                currentEventType = 'blue';
-            }
+        } else if (event.type === 'interview') {
+            currentEventType = 'yellow';
+        } else if (event.type === 'internal') {
+            currentEventType = 'blue';
         }
         
         if (currentEventType) {
-            const priorityOrder = { red: 3, yellow: 2, blue: 1, green: 0 };
-            if (!highestPriorityEvent || priorityOrder[currentEventType] > priorityOrder[highestPriorityEvent.type]) {
-                highestPriorityEvent = { type: currentEventType, title: event.title };
+            if (!highestPriorityEvent || 
+                priorityOrder[currentEventType] > priorityOrder[highestPriorityEvent.type] ||
+                (priorityOrder[currentEventType] === priorityOrder[highestPriorityEvent.type] && eventDate < highestPriorityEvent.date)) 
+            {
+                highestPriorityEvent = { type: currentEventType, title: event.title, date: eventDate };
             }
         }
     }
@@ -80,11 +78,15 @@ function getFloorStatus(floorEvents: any[]): FloorEventInfo {
     const status = highestPriorityEvent?.type || "green";
     const config = statusConfig[status];
     
+    const description = highestPriorityEvent
+        ? `Event: "${highestPriorityEvent.title}" ${isToday(highestPriorityEvent.date) ? 'today' : `in ${formatDistanceToNowStrict(highestPriorityEvent.date)}`}.`
+        : config.baseDescription;
+
     return {
         status,
         icon: config.icon,
         title: config.title,
-        description: highestPriorityEvent?.title ? `Event: "${highestPriorityEvent.title}"` : config.baseDescription,
+        description: description,
     };
 }
 
@@ -94,25 +96,33 @@ export function AllFloorsSilentZoneStatus() {
   const [loading, setLoading] = React.useState(true)
 
   React.useEffect(() => {
-    const q = query(collection(db, "events"));
+    // Query for all events starting from the beginning of today
+    const q = query(
+        collection(db, "events"), 
+        where("dateTime", ">=", Timestamp.fromDate(startOfDay(new Date())))
+    );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const eventsByFloor: Record<string, any[]> = ALL_FLOORS.reduce((acc, floor) => ({ ...acc, [floor.toLowerCase()]: [] }), {});
 
         snapshot.docs.forEach(doc => {
             const event = doc.data();
-            const floor = event.location?.floor?.toLowerCase();
-            if (floor && eventsByFloor[floor]) {
-                eventsByFloor[floor].push(event);
+            const floorKey = event.location?.floor?.toLowerCase();
+            if (floorKey && eventsByFloor.hasOwnProperty(floorKey)) {
+                eventsByFloor[floorKey].push(event);
             }
         });
-
+        
         const statuses: Record<string, FloorEventInfo> = {};
-        ALL_FLOORS.forEach(floor => {
-            statuses[floor] = getFloorStatus(eventsByFloor[floor.toLowerCase()]);
-        });
+        for (const floor of ALL_FLOORS) {
+            const floorKey = floor.toLowerCase();
+            statuses[floor] = getFloorStatus(eventsByFloor[floorKey]);
+        }
 
         setFloorStatuses(statuses);
+        setLoading(false);
+    }, (error) => {
+        console.error("Error fetching silent zone status:", error);
         setLoading(false);
     });
 
