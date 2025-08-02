@@ -18,11 +18,14 @@ export function ReminderList() {
       const fetchedReminders: Reminder[] = [];
       querySnapshot.forEach((doc) => {
         const data = doc.data();
-        fetchedReminders.push({
-          id: doc.id,
-          ...data,
-          createdAt: (data.createdAt as Timestamp).toDate(),
-        } as Reminder);
+        // Ensure createdAt field exists before processing
+        if (data.createdAt) {
+          fetchedReminders.push({
+            id: doc.id,
+            ...data,
+            createdAt: (data.createdAt as Timestamp).toDate(),
+          } as Reminder);
+        }
       });
       
       setReminders(fetchedReminders);
