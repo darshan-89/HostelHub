@@ -6,9 +6,13 @@ import {
   LogOut,
   User,
   PanelLeft,
+  MessageSquareWarning,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
+import { collection, onSnapshot, query, where, Timestamp, orderBy, limit } from "firebase/firestore"
+import { db } from "@/lib/firebase"
+import { useToast } from "@/hooks/use-toast"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -37,7 +41,11 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   const router = useRouter()
+  const { toast } = useToast()
   const [isMounted, setIsMounted] = React.useState(false)
+  const currentUserFloor = "5th Floor" // This would be fetched for the logged-in user
+  const initialLoadDone = React.useRef(false);
+
 
   React.useEffect(() => {
     // This is a mock auth check. In a real app, you'd verify a token.
@@ -48,6 +56,41 @@ export default function DashboardLayout({
       setIsMounted(true)
     }
   }, [router])
+  
+  React.useEffect(() => {
+    if (!isMounted) return;
+
+    const q = query(
+      collection(db, "reminders"),
+      where("floor", "==", currentUserFloor),
+      orderBy("createdAt", "desc"),
+      limit(1)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        if (!initialLoadDone.current) {
+            initialLoadDone.current = true;
+            return;
+        }
+
+        snapshot.docChanges().forEach((change) => {
+            if (change.type === "added") {
+                const newReminder = change.doc.data();
+                toast({
+                  title: (
+                    <div className="flex items-center gap-2">
+                      <MessageSquareWarning className="h-5 w-5 text-yellow-500" />
+                      <span className="font-bold">New Reminder for {newReminder.floor}</span>
+                    </div>
+                  ),
+                  description: newReminder.message,
+                })
+            }
+        });
+    });
+
+    return () => unsubscribe();
+  }, [isMounted, currentUserFloor, toast]);
 
   const handleLogout = () => {
     localStorage.removeItem("isLoggedIn")
