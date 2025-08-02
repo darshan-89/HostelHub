@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import { Sparkles, Bot } from "lucide-react"
-import { summarizeReminders, type WeeklySummaryData } from "@/ai/flows/summarize-reminders-flow"
+import { summarizeReminders } from "@/ai/flows/summarize-reminders-flow"
+import type { WeeklySummaryData } from "@/ai/schemas/summary-schemas"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
