@@ -6,7 +6,6 @@ import {
   LogOut,
   User,
   PanelLeft,
-  MessageSquareWarning,
   CalendarDays,
   Bell,
   Annoyed,
