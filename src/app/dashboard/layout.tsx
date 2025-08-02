@@ -14,10 +14,7 @@ import {
 } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import * as React from "react"
-import { collection, onSnapshot, query, where, Timestamp, orderBy, limit } from "firebase/firestore"
-import { auth, db } from "@/lib/firebase"
 import { useToast } from "@/hooks/use-toast"
-import { onAuthStateChanged, signOut, type User as FirebaseUser } from "firebase/auth"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -42,7 +39,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { Skeleton } from "@/components/ui/skeleton"
 
 export default function DashboardLayout({
   children,
@@ -52,67 +48,12 @@ export default function DashboardLayout({
   const router = useRouter()
   const pathname = usePathname()
   const { toast } = useToast()
-  const [user, setUser] = React.useState<FirebaseUser | null>(null)
-  const [loading, setLoading] = React.useState(true)
-  const currentUserFloor = "5th Floor" // This would be fetched for the logged-in user
-  const initialLoadDone = React.useRef(false);
-
-  React.useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        setUser(user);
-      } else {
-        router.replace("/login");
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [router]);
   
-  React.useEffect(() => {
-    if (!user) return;
-
-    const q = query(
-      collection(db, "reminders"),
-      where("floor", "==", currentUserFloor),
-      orderBy("createdAt", "desc"),
-      limit(1)
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-        if (!initialLoadDone.current) {
-            initialLoadDone.current = true;
-            return;
-        }
-
-        snapshot.docChanges().forEach((change) => {
-            if (change.type === "added") {
-                const newReminder = change.doc.data();
-                toast({
-                  title: (
-                    <div className="flex items-center gap-2">
-                      <MessageSquareWarning className="h-5 w-5 text-yellow-500" />
-                      <span className="font-bold">New Reminder for {newReminder.floor}</span>
-                    </div>
-                  ),
-                  description: newReminder.message,
-                })
-            }
-        });
-    });
-
-    return () => unsubscribe();
-  }, [user, currentUserFloor, toast]);
-
   const handleLogout = async () => {
-    try {
-        await signOut(auth);
-        router.push("/login");
-        toast({ title: "Logged Out", description: "You have been successfully logged out." });
-    } catch (error) {
-        toast({ variant: "destructive", title: "Logout Failed", description: "Could not log you out. Please try again." });
-    }
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 500));
+    router.push("/login");
+    toast({ title: "Logged Out", description: "You have been successfully logged out." });
   }
   
   const navItems = [
@@ -121,14 +62,6 @@ export default function DashboardLayout({
     { href: "/dashboard/silent-zones", icon: Annoyed, label: "Silent Zones" },
     { href: "/dashboard/summary", icon: FileText, label: "Summary" },
   ]
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-muted/40">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
-    )
-  }
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-muted/40">
@@ -222,15 +155,11 @@ export default function DashboardLayout({
                 size="icon"
                 className="overflow-hidden rounded-full"
               >
-                {user?.photoURL ? (
-                    <img src={user.photoURL} alt="User avatar" className="h-full w-full object-cover" />
-                ) : (
-                    <User className="h-5 w-5" />
-                )}
+                <User className="h-5 w-5" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>{user?.displayName || user?.email}</DropdownMenuLabel>
+              <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled>Settings</DropdownMenuItem>
               <DropdownMenuItem disabled>Support</DropdownMenuItem>

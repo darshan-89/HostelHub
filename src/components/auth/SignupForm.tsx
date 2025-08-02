@@ -5,8 +5,6 @@ import { useForm } from "react-hook-form"
 import * as z from "zod"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth"
-import { auth } from "@/lib/firebase"
 import React from "react"
 
 import { Button } from "@/components/ui/button"
@@ -50,26 +48,15 @@ export function SignupForm() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setLoading(true);
-    try {
-        const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
-        await updateProfile(userCredential.user, {
-            displayName: values.name
-        });
-        toast({
-            title: "Account Created",
-            description: "You have successfully signed up.",
-        });
-        router.push("/dashboard");
-    } catch (error: any) {
-        console.error(error);
-        toast({
-            variant: "destructive",
-            title: "Sign Up Failed",
-            description: error.message || "Could not create your account. Please try again.",
-        });
-    } finally {
-        setLoading(false);
-    }
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    console.log(values)
+    toast({
+        title: "Account Created",
+        description: "You have successfully signed up.",
+    });
+    router.push("/dashboard");
+    setLoading(false);
   }
 
   return (

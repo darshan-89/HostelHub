@@ -5,8 +5,6 @@ import { useForm } from "react-hook-form"
 import * as z from "zod"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth"
-import { auth } from "@/lib/firebase"
 import React from "react"
 
 import { Button } from "@/components/ui/button"
@@ -49,45 +47,26 @@ export function LoginForm() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setLoading(true);
-    try {
-        await signInWithEmailAndPassword(auth, values.email, values.password);
-        toast({
-            title: "Login Successful",
-            description: "Welcome back!",
-        });
-        router.push("/dashboard");
-    } catch (error: any) {
-        console.error(error);
-        toast({
-            variant: "destructive",
-            title: "Login Failed",
-            description: error.message || "Invalid credentials. Please try again.",
-        });
-    } finally {
-        setLoading(false);
-    }
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    console.log(values)
+    toast({
+        title: "Login Successful",
+        description: "Welcome back!",
+    });
+    router.push("/dashboard");
+    setLoading(false);
   }
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
-    const provider = new GoogleAuthProvider();
-    try {
-        await signInWithPopup(auth, provider);
-        toast({
-            title: "Login Successful",
-            description: "Welcome!",
-        });
-        router.push("/dashboard");
-    } catch (error: any) {
-        console.error(error);
-        toast({
-            variant: "destructive",
-            title: "Google Sign-In Failed",
-            description: error.message || "Could not sign in with Google. Please try again.",
-        });
-    } finally {
-        setLoading(false);
-    }
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    toast({
+        title: "Login Successful",
+        description: "Welcome!",
+    });
+    router.push("/dashboard");
+    setLoading(false);
   }
   
   const GoogleIcon = () => (

@@ -4,8 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
 import Link from "next/link"
-import { sendPasswordResetEmail } from "firebase/auth"
-import { auth } from "@/lib/firebase"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -44,23 +42,14 @@ export function ForgotPasswordForm() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setLoading(true)
-    try {
-      await sendPasswordResetEmail(auth, values.email)
-      toast({
-        title: "Password Reset Email Sent",
-        description: `If an account exists for ${values.email}, you will receive a password reset link.`,
-      })
-      form.reset()
-    } catch (error: any) {
-        console.error(error);
-        toast({
-            variant: "destructive",
-            title: "Error Sending Email",
-            description: error.message || "There was a problem with your request.",
-        });
-    } finally {
-        setLoading(false)
-    }
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    toast({
+      title: "Password Reset Email Sent",
+      description: `If an account exists for ${values.email}, you will receive a password reset link.`,
+    })
+    form.reset()
+    setLoading(false)
   }
 
   return (

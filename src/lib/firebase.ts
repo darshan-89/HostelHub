@@ -5,13 +5,7 @@ import { getAuth } from "firebase/auth";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  "projectId": "authflow-iwuq8",
-  "appId": "1:64090214435:web:ca2465bcd9742042c0e196",
-  "storageBucket": "authflow-iwuq8.firebasestorage.app",
-  "apiKey": "AIzaSyDK2nHdhlRN8eskZ7VFQ-wz32xS9QFeVag",
-  "authDomain": "authflow-iwuq8.firebaseapp.com",
-  "measurementId": "",
-  "messagingSenderId": "64090214435"
+  // Your config will be auto-populated here by Firebase
 };
 
 // Initialize Firebase
