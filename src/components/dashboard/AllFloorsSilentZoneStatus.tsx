@@ -10,21 +10,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
-type AlertStatus = "red" | "yellow" | "green" | "blue"
+type AlertStatus = "red" | "yellow" | "blue" | "green";
 
-type FloorStatus = {
-    floor: string;
+type FloorEventInfo = {
     status: AlertStatus;
-    description: string;
     title: string;
+    description: string;
     icon: React.ElementType;
-}
+};
 
-const statusConfig = {
+const statusConfig: Record<AlertStatus, { icon: React.ElementType; title: string; baseDescription: string; colorClasses: string; }> = {
     red: {
         icon: Annoyed,
         title: "Critical: Exam Period",
-        baseDescription: "An exam is scheduled within 24 hours on this floor.",
+        baseDescription: "An exam is scheduled on this floor within 24 hours.",
         colorClasses: "bg-red-100 border-red-200 text-red-900 dark:bg-red-900/30 dark:border-red-800 dark:text-red-200"
     },
     yellow: {
@@ -45,82 +44,73 @@ const statusConfig = {
         baseDescription: "No major events scheduled for this floor today.",
         colorClasses: "bg-green-100 border-green-200 text-green-900 dark:bg-green-900/30 dark:border-green-800 dark:text-green-200"
     }
-}
+};
 
 const ALL_FLOORS = ["1st Floor", "2nd Floor", "3rd Floor", "4th Floor", "5th Floor", "6th Floor"];
 
+function getFloorStatus(floorEvents: any[]): FloorEventInfo {
+    const now = new Date();
+    const today = startOfDay(now);
+    const next24Hours = addHours(now, 24);
+
+    let highestPriorityEvent: { type: AlertStatus, title: string } | null = null;
+
+    for (const event of floorEvents) {
+        const eventDate = (event.dateTime as Timestamp).toDate();
+        let currentEventType: AlertStatus | null = null;
+
+        if (event.type === 'exam' && isWithinInterval(eventDate, { start: now, end: next24Hours })) {
+            currentEventType = "red";
+        } else if (isSameDay(eventDate, today)) {
+            if (event.type === 'interview') {
+                currentEventType = 'yellow';
+            } else if (event.type === 'internal') {
+                currentEventType = 'blue';
+            }
+        }
+        
+        if (currentEventType) {
+            const priorityOrder = { red: 3, yellow: 2, blue: 1, green: 0 };
+            if (!highestPriorityEvent || priorityOrder[currentEventType] > priorityOrder[highestPriorityEvent.type]) {
+                highestPriorityEvent = { type: currentEventType, title: event.title };
+            }
+        }
+    }
+
+    const status = highestPriorityEvent?.type || "green";
+    const config = statusConfig[status];
+    
+    return {
+        status,
+        icon: config.icon,
+        title: config.title,
+        description: highestPriorityEvent?.title ? `Event: "${highestPriorityEvent.title}"` : config.baseDescription,
+    };
+}
+
+
 export function AllFloorsSilentZoneStatus() {
-  const [floorStatuses, setFloorStatuses] = React.useState<FloorStatus[]>([])
+  const [floorStatuses, setFloorStatuses] = React.useState<Record<string, FloorEventInfo>>({})
   const [loading, setLoading] = React.useState(true)
 
   React.useEffect(() => {
     const q = query(collection(db, "events"));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const now = new Date();
-        const today = startOfDay(now);
-        const next24Hours = addHours(now, 24);
-        
         const eventsByFloor: Record<string, any[]> = {};
+        ALL_FLOORS.forEach(floor => eventsByFloor[floor] = []);
+
         snapshot.docs.forEach(doc => {
             const event = doc.data();
             const floor = event.location?.floor;
-            if (floor) {
-                if (!eventsByFloor[floor]) {
-                    eventsByFloor[floor] = [];
-                }
+            if (floor && eventsByFloor[floor]) {
                 eventsByFloor[floor].push(event);
             }
         });
 
-        const statuses = ALL_FLOORS.map(floor => {
-            const floorEvents = eventsByFloor[floor] || [];
-            let currentStatus: AlertStatus = "green";
-            let eventTitle = "";
-
-            let hasUpcomingInterview = false;
-            let hasInternalEvent = false;
-
-            for (const event of floorEvents) {
-                const eventDate = (event.dateTime as Timestamp).toDate();
-
-                if (event.type === 'exam' && isWithinInterval(eventDate, { start: now, end: next24Hours })) {
-                    currentStatus = "red";
-                    eventTitle = event.title;
-                    break; 
-                }
-
-                if (isSameDay(eventDate, today)) {
-                    if (event.type === 'interview') {
-                        hasUpcomingInterview = true;
-                        eventTitle = event.title;
-                    }
-                    if (event.type === 'internal') {
-                        hasInternalEvent = true;
-                         if (!hasUpcomingInterview) { 
-                            eventTitle = event.title;
-                        }
-                    }
-                }
-            }
-            
-            if (currentStatus !== 'red') {
-                if (hasUpcomingInterview) {
-                    currentStatus = 'yellow';
-                } else if (hasInternalEvent) {
-                    currentStatus = 'blue';
-                }
-            }
-
-            const config = statusConfig[currentStatus];
-            
-            return { 
-                floor, 
-                status: currentStatus,
-                title: config.title,
-                description: eventTitle ? `Today: "${eventTitle}"` : config.baseDescription,
-                icon: config.icon
-            };
+        const statuses: Record<string, FloorEventInfo> = {};
+        ALL_FLOORS.forEach(floor => {
+            statuses[floor] = getFloorStatus(eventsByFloor[floor]);
         });
 
         setFloorStatuses(statuses);
@@ -150,7 +140,8 @@ export function AllFloorsSilentZoneStatus() {
 
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {floorStatuses.map(({ floor, status, title, description, icon: Icon }) => {
+        {ALL_FLOORS.map((floor) => {
+            const { status, title, description, icon: Icon } = floorStatuses[floor];
             const { colorClasses } = statusConfig[status];
             return (
                 <Card key={floor} className={cn("transition-colors", colorClasses)}>
