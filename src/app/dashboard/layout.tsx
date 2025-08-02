@@ -9,6 +9,7 @@ import {
   CalendarDays,
   Bell,
   Annoyed,
+  Sparkles,
 } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import * as React from "react"
@@ -58,6 +59,7 @@ export default function DashboardLayout({
     { href: "/dashboard/events", icon: CalendarDays, label: "Events" },
     { href: "/dashboard/reminders", icon: Bell, label: "Reminders" },
     { href: "/dashboard/silent-zones", icon: Annoyed, label: "Silent Zones" },
+    { href: "/dashboard/summary", icon: Sparkles, label: "AI Summary" },
   ]
 
   return (
