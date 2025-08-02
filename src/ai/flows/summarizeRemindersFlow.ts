@@ -1,8 +1,8 @@
 'use server';
 /**
- * @fileOverview An AI flow to summarize reminders from the past week.
+ * @fileOverview An AI flow to summarize reminders and events from the past week.
  *
- * - summarizeReminders - A function that handles the reminder summarization process.
+ * - summarizeReminders - A function that handles the reminder and event summarization process.
  * - SummarizeRemindersInput - The input type for the summarizeReminders function.
  * - SummarizeRemindersOutput - The return type for the summarizeReminders function.
  */
@@ -11,14 +11,14 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { subDays } from 'date-fns';
+import { subDays, startOfDay } from 'date-fns';
 
 const SummarizeRemindersInputSchema = z.object({}).optional();
 export type SummarizeRemindersInput = z.infer<typeof SummarizeRemindersInputSchema>;
 
 const SummarizeRemindersOutputSchema = z.object({
-  summary: z.string().describe('A concise summary of the week\'s reminders.'),
-  keyThemes: z.array(z.string()).describe('A list of key themes or topics that appeared frequently in the reminders.'),
+  summary: z.string().describe("A concise summary of the week's reminders and events."),
+  keyThemes: z.array(z.string()).describe('A list of key themes or topics that appeared frequently in the reminders and events.'),
   lastUpdated: z.string().describe('The timestamp when the summary was generated.'),
 });
 export type SummarizeRemindersOutput = z.infer<typeof SummarizeRemindersOutputSchema>;
@@ -34,27 +34,52 @@ async function getRecentReminders() {
         const data = doc.data();
         return {
             message: data.message,
-            floor: data.location.floor,
+            floor: data.location?.floor || data.floor, // Support both schemas
             createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
         };
     });
     return reminders;
 }
 
+// Helper function to fetch recent events
+async function getRecentEvents() {
+    const today = startOfDay(new Date());
+    const oneWeekAgo = subDays(today, 7);
+    const eventsRef = collection(db, 'events');
+    const q = query(eventsRef, where('dateTime', '>=', Timestamp.fromDate(oneWeekAgo)));
+    const querySnapshot = await getDocs(q);
+
+    const events = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+            title: data.title,
+            type: data.type,
+            floor: data.location.floor,
+            dateTime: (data.dateTime as Timestamp).toDate().toISOString(),
+        };
+    });
+    return events;
+}
+
 const prompt = ai.definePrompt({
     name: 'summarizeRemindersPrompt',
-    input: { schema: z.object({ reminders: z.array(z.any()) }) },
+    input: { schema: z.object({ reminders: z.array(z.any()), events: z.array(z.any()) }) },
     output: { schema: SummarizeRemindersOutputSchema },
-    prompt: `You are an administrative assistant for a large academic building. Your task is to analyze a list of anonymous reminders sent by occupants over the last week and provide a helpful summary.
+    prompt: `You are an administrative assistant for a large academic building. Your task is to analyze a list of anonymous reminders and scheduled events from the last week and provide a helpful summary.
 
-Analyze the following JSON data which contains the reminders:
+Analyze the following JSON data.
+Reminders:
 {{{json reminders}}}
 
-Based on the data, please generate a summary that includes:
-1.  A concise, one-paragraph summary of the general sentiment and most common issues reported.
-2.  A list of the top 3-5 key themes (e.g., "Noise Complaints", "Cleanliness", "General Announcements").
+Events:
+{{{json events}}}
+
+Based on all this data, please generate a summary that includes:
+1.  A concise, one-paragraph summary of the general sentiment, most common issues reported in reminders, and any correlation with scheduled events (e.g., more noise complaints on floors with interviews).
+2.  A list of the top 3-5 key themes (e.g., "Noise Complaints", "Cleanliness", "Exam Preparations", "Interview Traffic").
 
 Keep the tone professional and objective. The goal is to inform building management about the key issues from the past week.
+If there is no data, just state that.
 `,
 });
 
@@ -66,17 +91,20 @@ const summarizeRemindersFlow = ai.defineFlow(
     outputSchema: SummarizeRemindersOutputSchema,
   },
   async () => {
-    const reminders = await getRecentReminders();
+    const [reminders, events] = await Promise.all([
+        getRecentReminders(),
+        getRecentEvents()
+    ]);
     
-    if (reminders.length === 0) {
+    if (reminders.length === 0 && events.length === 0) {
         return {
-            summary: "No reminders were sent in the last week.",
+            summary: "No reminders were sent or events scheduled in the last week.",
             keyThemes: [],
             lastUpdated: new Date().toISOString(),
         }
     }
     
-    const { output } = await prompt({reminders});
+    const { output } = await prompt({reminders, events});
 
     if(!output) {
       throw new Error("The AI model did not return a valid summary.");
