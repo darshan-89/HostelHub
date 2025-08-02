@@ -3,7 +3,7 @@
 import * as React from "react"
 import { collection, onSnapshot, query, Timestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
-import { addHours, isSameDay, isWithinInterval } from "date-fns"
+import { addHours, isSameDay, isWithinInterval, startOfDay } from "date-fns"
 import { AlertCircle, Annoyed, Building, Smile, PartyPopper } from "lucide-react"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -58,15 +58,19 @@ export function AllFloorsSilentZoneStatus() {
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const now = new Date();
+        const today = startOfDay(now);
         const next24Hours = addHours(now, 24);
         
         const eventsByFloor: Record<string, any[]> = {};
         snapshot.docs.forEach(doc => {
             const event = doc.data();
-            if (!eventsByFloor[event.location.floor]) {
-                eventsByFloor[event.location.floor] = [];
+            const floor = event.location?.floor;
+            if (floor) {
+                if (!eventsByFloor[floor]) {
+                    eventsByFloor[floor] = [];
+                }
+                eventsByFloor[floor].push(event);
             }
-            eventsByFloor[event.location.floor].push(event);
         });
 
         const statuses = ALL_FLOORS.map(floor => {
@@ -86,15 +90,16 @@ export function AllFloorsSilentZoneStatus() {
                     break; 
                 }
 
-                if (event.type === 'interview' && isSameDay(eventDate, now)) {
-                    hasUpcomingInterview = true;
-                    eventTitle = event.title;
-                }
-                
-                if (event.type === 'internal' && isSameDay(eventDate, now)) {
-                    hasInternalEvent = true;
-                     if (!hasUpcomingInterview) { // Give interview priority for title
+                if (isSameDay(eventDate, today)) {
+                    if (event.type === 'interview') {
+                        hasUpcomingInterview = true;
                         eventTitle = event.title;
+                    }
+                    if (event.type === 'internal') {
+                        hasInternalEvent = true;
+                         if (!hasUpcomingInterview) { 
+                            eventTitle = event.title;
+                        }
                     }
                 }
             }
