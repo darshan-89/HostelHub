@@ -1,5 +1,6 @@
 import { AddEventForm } from "@/components/dashboard/AddEventForm";
 import { EventList } from "@/components/dashboard/EventList"
+import { ReminderList } from "@/components/dashboard/ReminderList";
 import { SendReminderForm } from "@/components/dashboard/SendReminderForm";
 
 export default function DashboardPage() {
@@ -19,6 +20,7 @@ export default function DashboardPage() {
       <div className="order-first lg:order-last flex flex-col gap-8">
         <AddEventForm />
         <SendReminderForm />
+        <ReminderList />
       </div>
     </div>
   )
