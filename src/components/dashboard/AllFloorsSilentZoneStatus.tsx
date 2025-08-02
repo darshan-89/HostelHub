@@ -62,7 +62,7 @@ function getFloorStatus(floorEvents: any[]): FloorEventInfo {
         if (event.type === 'exam' && isWithinInterval(eventDate, { start: now, end: next24Hours })) {
             currentEventType = "red";
         } else if (isSameDay(eventDate, today)) {
-            if (event.type === 'interview') {
+             if (event.type === 'interview') {
                 currentEventType = 'yellow';
             } else if (event.type === 'internal') {
                 currentEventType = 'blue';
@@ -97,12 +97,11 @@ export function AllFloorsSilentZoneStatus() {
     const q = query(collection(db, "events"));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const eventsByFloor: Record<string, any[]> = {};
-        ALL_FLOORS.forEach(floor => eventsByFloor[floor] = []);
+        const eventsByFloor: Record<string, any[]> = ALL_FLOORS.reduce((acc, floor) => ({ ...acc, [floor.toLowerCase()]: [] }), {});
 
         snapshot.docs.forEach(doc => {
             const event = doc.data();
-            const floor = event.location?.floor;
+            const floor = event.location?.floor?.toLowerCase();
             if (floor && eventsByFloor[floor]) {
                 eventsByFloor[floor].push(event);
             }
@@ -110,7 +109,7 @@ export function AllFloorsSilentZoneStatus() {
 
         const statuses: Record<string, FloorEventInfo> = {};
         ALL_FLOORS.forEach(floor => {
-            statuses[floor] = getFloorStatus(eventsByFloor[floor]);
+            statuses[floor] = getFloorStatus(eventsByFloor[floor.toLowerCase()]);
         });
 
         setFloorStatuses(statuses);
@@ -141,7 +140,9 @@ export function AllFloorsSilentZoneStatus() {
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {ALL_FLOORS.map((floor) => {
-            const { status, title, description, icon: Icon } = floorStatuses[floor];
+            const floorStatus = floorStatuses[floor];
+            if (!floorStatus) return null; // Should not happen, but good practice
+            const { status, title, description, icon: Icon } = floorStatus;
             const { colorClasses } = statusConfig[status];
             return (
                 <Card key={floor} className={cn("transition-colors", colorClasses)}>
