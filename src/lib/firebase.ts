@@ -17,12 +17,6 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const db = getFirestore(app);
-const auth = getAuth(app, {
-    persistence: undefined,
-    // This is a workaround for a known issue with Firebase Auth and Next.js.
-    // It ensures that the auth state is correctly retrieved on the client-side.
-    // We are explicitly setting the auth domain to prevent the `auth/configuration-not-found` error.
-    authDomain: "authflow-iwuq8.firebaseapp.com",
-});
+const auth = getAuth(app);
 
 export { db, auth };
