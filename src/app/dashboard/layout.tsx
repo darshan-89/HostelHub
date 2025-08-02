@@ -10,12 +10,14 @@ import {
   CalendarDays,
   Bell,
   Annoyed,
+  FileText,
 } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import * as React from "react"
 import { collection, onSnapshot, query, where, Timestamp, orderBy, limit } from "firebase/firestore"
-import { db } from "@/lib/firebase"
+import { auth, db } from "@/lib/firebase"
 import { useToast } from "@/hooks/use-toast"
+import { onAuthStateChanged, signOut, type User as FirebaseUser } from "firebase/auth"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -40,6 +42,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export default function DashboardLayout({
   children,
@@ -49,23 +52,26 @@ export default function DashboardLayout({
   const router = useRouter()
   const pathname = usePathname()
   const { toast } = useToast()
-  const [isMounted, setIsMounted] = React.useState(false)
+  const [user, setUser] = React.useState<FirebaseUser | null>(null)
+  const [loading, setLoading] = React.useState(true)
   const currentUserFloor = "5th Floor" // This would be fetched for the logged-in user
   const initialLoadDone = React.useRef(false);
 
-
   React.useEffect(() => {
-    // This is a mock auth check. In a real app, you'd verify a token.
-    const isAuthenticated = localStorage.getItem("isLoggedIn") === "true"
-    if (!isAuthenticated) {
-      router.replace("/login")
-    } else {
-      setIsMounted(true)
-    }
-  }, [router])
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setUser(user);
+      } else {
+        router.replace("/login");
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [router]);
   
   React.useEffect(() => {
-    if (!isMounted) return;
+    if (!user) return;
 
     const q = query(
       collection(db, "reminders"),
@@ -97,33 +103,39 @@ export default function DashboardLayout({
     });
 
     return () => unsubscribe();
-  }, [isMounted, currentUserFloor, toast]);
+  }, [user, currentUserFloor, toast]);
 
-  const handleLogout = () => {
-    localStorage.removeItem("isLoggedIn")
-    router.push("/login")
-  }
-
-  if (!isMounted) {
-    return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-muted/40">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
-    )
+  const handleLogout = async () => {
+    try {
+        await signOut(auth);
+        router.push("/login");
+        toast({ title: "Logged Out", description: "You have been successfully logged out." });
+    } catch (error) {
+        toast({ variant: "destructive", title: "Logout Failed", description: "Could not log you out. Please try again." });
+    }
   }
   
   const navItems = [
     { href: "/dashboard/events", icon: CalendarDays, label: "Events" },
     { href: "/dashboard/reminders", icon: Bell, label: "Reminders" },
     { href: "/dashboard/silent-zones", icon: Annoyed, label: "Silent Zones" },
+    { href: "/dashboard/summary", icon: FileText, label: "Summary" },
   ]
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-muted/40">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    )
+  }
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-muted/40">
       <aside className="fixed inset-y-0 left-0 z-10 hidden w-14 flex-col border-r bg-background sm:flex">
         <nav className="flex flex-col items-center gap-4 px-2 sm:py-5">
           <Link
-            href="#"
+            href="/dashboard"
             className="group flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
           >
             <LayoutDashboard className="h-4 w-4 transition-all group-hover:scale-110" />
@@ -205,19 +217,23 @@ export default function DashboardLayout({
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
+               <Button
                 variant="outline"
                 size="icon"
                 className="overflow-hidden rounded-full"
               >
-                <User className="h-5 w-5" />
+                {user?.photoURL ? (
+                    <img src={user.photoURL} alt="User avatar" className="h-full w-full object-cover" />
+                ) : (
+                    <User className="h-5 w-5" />
+                )}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuLabel>{user?.displayName || user?.email}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Settings</DropdownMenuItem>
-              <DropdownMenuItem>Support</DropdownMenuItem>
+              <DropdownMenuItem disabled>Settings</DropdownMenuItem>
+              <DropdownMenuItem disabled>Support</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
             </DropdownMenuContent>

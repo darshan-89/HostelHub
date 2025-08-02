@@ -5,6 +5,9 @@ import { useForm } from "react-hook-form"
 import * as z from "zod"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth"
+import { auth } from "@/lib/firebase"
+import React from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -34,6 +37,7 @@ const formSchema = z.object({
 export function LoginForm() {
   const router = useRouter()
   const { toast } = useToast()
+  const [loading, setLoading] = React.useState(false)
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -43,17 +47,46 @@ export function LoginForm() {
     },
   })
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    console.log(values)
-    // In a real app, you'd call an API.
-    // We'll simulate a successful login for this scaffold.
-    if (values.email && values.password) {
-      toast({
-        title: "Login Successful",
-        description: "Welcome back!",
-      })
-      localStorage.setItem("isLoggedIn", "true")
-      router.push("/dashboard")
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setLoading(true);
+    try {
+        await signInWithEmailAndPassword(auth, values.email, values.password);
+        toast({
+            title: "Login Successful",
+            description: "Welcome back!",
+        });
+        router.push("/dashboard");
+    } catch (error: any) {
+        console.error(error);
+        toast({
+            variant: "destructive",
+            title: "Login Failed",
+            description: error.message || "Invalid credentials. Please try again.",
+        });
+    } finally {
+        setLoading(false);
+    }
+  }
+
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+    const provider = new GoogleAuthProvider();
+    try {
+        await signInWithPopup(auth, provider);
+        toast({
+            title: "Login Successful",
+            description: "Welcome!",
+        });
+        router.push("/dashboard");
+    } catch (error: any) {
+        console.error(error);
+        toast({
+            variant: "destructive",
+            title: "Google Sign-In Failed",
+            description: error.message || "Could not sign in with Google. Please try again.",
+        });
+    } finally {
+        setLoading(false);
     }
   }
   
@@ -85,7 +118,7 @@ export function LoginForm() {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="name@example.com" {...field} />
+                    <Input placeholder="name@example.com" {...field} disabled={loading} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -106,19 +139,19 @@ export function LoginForm() {
                     </Link>
                   </div>
                   <FormControl>
-                    <Input type="password" placeholder="••••••••" {...field} />
+                    <Input type="password" placeholder="••••••••" {...field} disabled={loading} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full">
-              Sign In
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? 'Signing In...' : 'Sign In'}
             </Button>
           </form>
         </Form>
         <Separator className="my-6" />
-        <Button variant="outline" className="w-full">
+        <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={loading}>
           <GoogleIcon />
           Sign in with Google
         </Button>

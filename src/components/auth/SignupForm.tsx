@@ -5,6 +5,9 @@ import { useForm } from "react-hook-form"
 import * as z from "zod"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth"
+import { auth } from "@/lib/firebase"
+import React from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -34,6 +37,7 @@ const formSchema = z.object({
 export function SignupForm() {
   const router = useRouter()
   const { toast } = useToast()
+  const [loading, setLoading] = React.useState(false)
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -44,16 +48,28 @@ export function SignupForm() {
     },
   })
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    console.log(values)
-    // In a real app, you'd call an API.
-    // We'll simulate a successful signup for this scaffold.
-    toast({
-      title: "Account Created",
-      description: "You have successfully signed up.",
-    })
-    localStorage.setItem("isLoggedIn", "true")
-    router.push("/dashboard")
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setLoading(true);
+    try {
+        const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+        await updateProfile(userCredential.user, {
+            displayName: values.name
+        });
+        toast({
+            title: "Account Created",
+            description: "You have successfully signed up.",
+        });
+        router.push("/dashboard");
+    } catch (error: any) {
+        console.error(error);
+        toast({
+            variant: "destructive",
+            title: "Sign Up Failed",
+            description: error.message || "Could not create your account. Please try again.",
+        });
+    } finally {
+        setLoading(false);
+    }
   }
 
   return (
@@ -74,7 +90,7 @@ export function SignupForm() {
                 <FormItem>
                   <FormLabel>Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="John Doe" {...field} />
+                    <Input placeholder="John Doe" {...field} disabled={loading}/>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -87,7 +103,7 @@ export function SignupForm() {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="name@example.com" {...field} />
+                    <Input placeholder="name@example.com" {...field} disabled={loading}/>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -100,14 +116,14 @@ export function SignupForm() {
                 <FormItem>
                   <FormLabel>Password</FormLabel>
                   <FormControl>
-                    <Input type="password" placeholder="••••••••" {...field} />
+                    <Input type="password" placeholder="••••••••" {...field} disabled={loading}/>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full">
-              Create Account
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Creating Account..." : "Create Account"}
             </Button>
           </form>
         </Form>
