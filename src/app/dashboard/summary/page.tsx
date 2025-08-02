@@ -7,14 +7,18 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileText, Lightbulb, RefreshCw } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { collection, onSnapshot, query } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 export default function SummaryPage() {
     const [summaryData, setSummaryData] = useState<SummarizeRemindersOutput | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [isGenerating, setIsGenerating] = useState(false);
 
-    const fetchSummary = async () => {
-        setLoading(true);
+    const generateSummary = async () => {
+        if (isGenerating) return;
+        setIsGenerating(true);
         setError(null);
         try {
             const data = await summarizeReminders({});
@@ -23,12 +27,42 @@ export default function SummaryPage() {
             console.error(err);
             setError("Failed to generate summary. The AI model might be busy, please try again in a moment.");
         } finally {
-            setLoading(false);
+            setIsGenerating(false);
+            setLoading(false); // Initial load is done
         }
     };
-
+    
     useEffect(() => {
-        fetchSummary();
+        // Initial fetch
+        generateSummary();
+
+        // Set up real-time listeners for both collections
+        const remindersQuery = query(collection(db, "reminders"));
+        const eventsQuery = query(collection(db, "events"));
+
+        const unsubscribeReminders = onSnapshot(remindersQuery, () => {
+            console.log("New reminder detected, regenerating summary...");
+            generateSummary();
+        }, (err) => {
+            console.error("Error listening to reminders:", err);
+            setError("Could not connect to the reminders service.");
+        });
+
+        const unsubscribeEvents = onSnapshot(eventsQuery, () => {
+            console.log("New event detected, regenerating summary...");
+            generateSummary();
+        }, (err) => {
+            console.error("Error listening to events:", err);
+            setError("Could not connect to the events service.");
+        });
+
+
+        // Cleanup subscriptions on unmount
+        return () => {
+            unsubscribeReminders();
+            unsubscribeEvents();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const renderLoadingState = () => (
@@ -64,7 +98,7 @@ export default function SummaryPage() {
                 <p>{error}</p>
             </CardContent>
             <CardFooter>
-                <Button onClick={fetchSummary}>
+                <Button onClick={generateSummary} disabled={isGenerating}>
                     <RefreshCw className="mr-2 h-4 w-4" />
                     Try Again
                 </Button>
@@ -81,10 +115,10 @@ export default function SummaryPage() {
                     <CardHeader>
                         <div className="flex items-center gap-3">
                             <FileText className="h-6 w-6" />
-                            <CardTitle>Weekly Reminder Summary</CardTitle>
+                            <CardTitle>Weekly Activity Summary</CardTitle>
                         </div>
                         <CardDescription>
-                            An AI-generated analysis of all reminders from the past 7 days.
+                            An AI-generated analysis of all reminders and events from the past 7 days.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
@@ -107,9 +141,9 @@ export default function SummaryPage() {
                         )}
                     </CardContent>
                     <CardFooter className="flex-wrap gap-x-4 gap-y-2 justify-between items-center">
-                        <Button onClick={fetchSummary} disabled={loading}>
-                           <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                            Refresh Summary
+                        <Button onClick={generateSummary} disabled={isGenerating}>
+                           <RefreshCw className={`mr-2 h-4 w-4 ${isGenerating ? 'animate-spin' : ''}`} />
+                            {isGenerating ? "Regenerating..." : "Refresh Summary"}
                         </Button>
                          <p className="text-sm text-muted-foreground">
                             Last updated: {formatDistanceToNow(new Date(summaryData.lastUpdated), { addSuffix: true })}
@@ -124,7 +158,7 @@ export default function SummaryPage() {
                         </CardHeader>
                         <CardContent>
                             <p className="text-sm text-blue-800 dark:text-blue-300">
-                                We use a powerful AI model to read all the anonymous reminders sent in the last 7 days. It then identifies patterns and recurring topics to create the summary you see here. Your data is not stored, and the process is completely automated.
+                                This page is connected in real-time to your data. We use a powerful AI model to read all anonymous reminders and events from the last 7 days. It then identifies patterns and recurring topics to create the live summary you see here.
                             </p>
                         </CardContent>
                     </Card>
@@ -139,7 +173,7 @@ export default function SummaryPage() {
             <div>
                 <h1 className="text-3xl font-bold tracking-tight">AI Summary</h1>
                 <p className="text-muted-foreground">
-                    Get a high-level overview of building-wide feedback.
+                    Get a real-time, high-level overview of building-wide feedback and activity.
                 </p>
             </div>
             {loading ? renderLoadingState() : error ? renderErrorState() : renderContent()}

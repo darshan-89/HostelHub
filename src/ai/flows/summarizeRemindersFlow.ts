@@ -78,7 +78,7 @@ Based on all this data, please generate a summary that includes:
 2.  A list of the top 3-5 key themes (e.g., "Noise Complaints", "Cleanliness", "Exam Preparations", "Interview Traffic").
 
 Keep the tone professional and objective. The goal is to inform building management about the key issues from the past week.
-If there is no data for both reminders and events, just state that no activity was recorded.
+If there is no data for both reminders and events, just state that no activity was recorded this past week.
 If there are events but no reminders, summarize the types of events that occurred.
 If there are reminders but no events, summarize the reminders.
 `,
@@ -119,6 +119,6 @@ const summarizeRemindersFlow = ai.defineFlow(
 );
 
 
-export async function summarizeReminders(input: SummarizeRemindersInput): Promise<SummarizeRemindersOutput> {
+export async function summarizeReminders(input?: SummarizeRemindersInput): Promise<SummarizeRemindersOutput> {
     return summarizeRemindersFlow(input);
 }
